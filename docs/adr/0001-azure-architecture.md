@@ -1,6 +1,6 @@
 # ADR 0001: Azure architecture for serve.
 
-- **Status:** Proposed. Waiting on Jarred's sign-off on cost.
+- **Status:** Accepted. Jarred signed off on cost on 2026-12-13.
 - **Date:** 2026-11-20
 - **ClickUp:** [CU-86bd5gn29](https://app.clickup.com/t/86bd5gn29), Story [CU-86bd5gn0v](https://app.clickup.com/t/86bd5gn0v)
 
