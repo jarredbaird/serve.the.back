@@ -9,6 +9,15 @@ const SECRET_KEY = process.env.SECRET_KEY || "secret-dev";
 
 const PORT = +process.env.PORT || 3001;
 
+// How long a sign-in lasts: "7d", "12h", "30m", or a plain number of seconds.
+// Env vars are always strings, and jsonwebtoken reads a digits-only *string*
+// as milliseconds ("3600" -> 3.6 s), so convert digits-only values to a number.
+function parseExpiresIn(value) {
+  if (!value) return "7d";
+  return /^\d+$/.test(value.trim()) ? Number(value) : value.trim();
+}
+const JWT_EXPIRES_IN = parseExpiresIn(process.env.JWT_EXPIRES_IN);
+
 // Use dev database, testing database, or via env var, production database
 function getDatabaseUri() {
   return process.env.NODE_ENV === "test"
@@ -29,6 +38,7 @@ console.log("---");
 
 module.exports = {
   SECRET_KEY,
+  JWT_EXPIRES_IN,
   PORT,
   BCRYPT_WORK_FACTOR,
   getDatabaseUri,
