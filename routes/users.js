@@ -6,7 +6,7 @@ const jsonschema = require("jsonschema");
 const { createToken } = require("../helpers/tokens");
 const express = require("express");
 const { ensureCorrectUserOrAdmin, ensureAdmin } = require("../middleware/auth");
-const { BadRequestError, UnauthorizedError } = require("../expressError");
+const { BadRequestError, UnauthorizedError, ForbiddenError } = require("../expressError");
 const User = require("../models/user");
 const userNewSchema = require("../schemas/userSignUp.json");
 
@@ -21,10 +21,12 @@ router.post("/", async (req, res, next) => {
       const errs = validator.errors.map((e) => e.stack);
       throw new BadRequestError(errs);
     }
-    const adminRequest =
-      res.locals && res.locals.user && res.locals.user.isAdmin;
-    if (req.body.isAdmin && !adminRequest) {
-      throw new UnauthorizedError("Unauthorized");
+    // Only admins may create admins: 401 if signed out (the frontend signs
+    // the user out), 403 if signed in but not an admin.
+    if (req.body.isAdmin) {
+      const me = res.locals.user;
+      if (!me) throw new UnauthorizedError();
+      if (!me.isAdmin) throw new ForbiddenError("Only admins can create admin users");
     }
 
     const user = await User.register(req.body);
