@@ -68,13 +68,16 @@ class User {
 
   /** Register user with data.
    *
+   * isAdmin is optional and defaults to false. The route lets only admins
+   * set it.
+   *
    * Returns:
-   * { username, first, lastName, isAdmin }
+   * { uId, username, first, last, isAdmin }
    *
    * Throws BadRequestError on duplicates.
    **/
 
-  static async register({ username, password, first, last }) {
+  static async register({ username, password, first, last, isAdmin = false }) {
     const duplicateCheck = await db.query(
       `SELECT username
                FROM users
@@ -93,10 +96,11 @@ class User {
                (username,
                 password,
                 first,
-                last)
-               VALUES ($1, $2, $3, $4)
+                last,
+                is_admin)
+               VALUES ($1, $2, $3, $4, $5)
                RETURNING u_id AS "uId", username, first, last, is_admin AS "isAdmin"`,
-      [username, hashedPassword, first, last]
+      [username, hashedPassword, first, last, isAdmin === true]
     );
 
     const user = result.rows[0];
