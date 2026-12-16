@@ -5,7 +5,7 @@
 const jsonschema = require("jsonschema");
 const { createToken } = require("../helpers/tokens");
 const express = require("express");
-const { ensureCorrectUserOrAdmin, ensureAdmin } = require("../middleware/auth");
+const { ensureIsAdmin, ensureIsUserOrAdmin } = require("../middleware/auth");
 const { BadRequestError, UnauthorizedError, ForbiddenError } = require("../expressError");
 const User = require("../models/user");
 const userNewSchema = require("../schemas/userSignUp.json");
@@ -37,7 +37,7 @@ router.post("/", async (req, res, next) => {
   }
 });
 
-router.get("/", async (req, res, next) => {
+router.get("/", ensureIsAdmin, async (req, res, next) => {
   try {
     const results = await User.getAll();
     return res.status(200).json(results);
@@ -46,7 +46,7 @@ router.get("/", async (req, res, next) => {
   }
 });
 
-router.get("/:username", async (req, res, next) => {
+router.get("/:username", ensureIsUserOrAdmin, async (req, res, next) => {
   try {
     const userInfo = await User.getUserInfo(req.params);
     return res.status(200).json(userInfo);
@@ -55,7 +55,7 @@ router.get("/:username", async (req, res, next) => {
   }
 });
 
-router.post("/qualify/:uId", async (req, res, next) => {
+router.post("/qualify/:uId", ensureIsAdmin, async (req, res, next) => {
   try {
     const results = await User.qualifyForRoles(req.params.uId, req.body);
     return res.status(201).json(results);

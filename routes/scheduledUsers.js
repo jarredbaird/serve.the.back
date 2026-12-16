@@ -4,8 +4,8 @@
 
 const jsonschema = require("jsonschema");
 const express = require("express");
-const { ensureCorrectUserOrAdmin, ensureAdmin } = require("../middleware/auth");
-const { BadRequestError, UnauthorizedError } = require("../expressError");
+const { ensureIsAdmin } = require("../middleware/auth");
+const { BadRequestError } = require("../expressError");
 const ScheduledUser = require("../models/scheduledUser");
 const createScheduledUserSchema = require("../schemas/createScheduledUser.json");
 
@@ -41,7 +41,10 @@ router.delete("/", async (req, res, next) => {
   }
 });
 
-router.get("/", async (req, res, next) => {
+/** Every assignment for every user (admin only). The self-or-admin routes
+ *  below are locked down separately in CU-86bd4ax19. */
+
+router.get("/", ensureIsAdmin, async (req, res, next) => {
   try {
     const results = await ScheduledUser.getAll();
     return res.status(200).json(results);

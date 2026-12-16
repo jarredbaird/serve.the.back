@@ -1,11 +1,11 @@
 "use strict";
 
-/** Routes for eventTemplates. */
+/** Routes for scheduledEvents. */
 
 const jsonschema = require("jsonschema");
 const express = require("express");
-const { ensureCorrectUserOrAdmin, ensureAdmin } = require("../middleware/auth");
-const { BadRequestError, UnauthorizedError } = require("../expressError");
+const { ensureLoggedIn, ensureIsAdmin } = require("../middleware/auth");
+const { BadRequestError } = require("../expressError");
 const ScheduledEvent = require("../models/scheduledEvent");
 const createScheduledEventSchema = require("../schemas/createScheduledEvent.json");
 
@@ -13,7 +13,7 @@ const router = express.Router();
 
 /** Create a new scheduled event */
 
-router.post("/", async (req, res, next) => {
+router.post("/", ensureIsAdmin, async (req, res, next) => {
   try {
     const validator = jsonschema.validate(req.body, createScheduledEventSchema);
     if (!validator.valid) {
@@ -27,7 +27,7 @@ router.post("/", async (req, res, next) => {
   }
 });
 
-router.get("/", async (req, res, next) => {
+router.get("/", ensureLoggedIn, async (req, res, next) => {
   try {
     const results = await ScheduledEvent.getAll();
     return res.status(200).json(results);
@@ -36,7 +36,7 @@ router.get("/", async (req, res, next) => {
   }
 });
 
-router.get("/roles", async (req, res, next) => {
+router.get("/roles", ensureLoggedIn, async (req, res, next) => {
   try {
     const results = await ScheduledEvent.getAllRequiredRoles();
     return res.status(200).json(results);
