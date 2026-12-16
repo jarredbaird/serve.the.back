@@ -10,7 +10,8 @@
     "db:reset": "node migrate.js reset && node seed.js",
     "migrate": "node migrate.js up",
     "migrate:down": "node migrate.js down",
-    "migrate:create": "node-pg-migrate create -j js -m migrations"
+    "migrate:create": "node-pg-migrate create -j js -m migrations",
+    "test": "jest"
   },
   "repository": {
     "type": "git",
@@ -36,5 +37,12 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "jest": {
+    "testEnvironment": "node"
+  },
+  "devDependencies": {
+    "jest": "^30.5.2",
+    "supertest": "^7.3.2"
   }
 }

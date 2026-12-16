@@ -104,7 +104,26 @@ async function ensureIsUserOrAdmin(req, res, next) {
   }
 }
 
+/** Throw unless the signed-in user is targetUId, or is an admin right now.
+ *
+ * For routes that name the user in the request body (slot sign-up and
+ * leave). The caller's own id always comes from the token; the body's uId
+ * is only the target. Acting on yourself needs only the token; acting on
+ * someone else checks admin status in the database.
+ *
+ * 401 if signed out or the caller no longer exists; 403 if not allowed.
+ */
+
+async function assertSelfOrAdmin(user, targetUId, message = "You can only change your own sign-ups") {
+  if (!user) throw new UnauthorizedError();
+  if (targetUId !== undefined && String(user.uId) === String(targetUId)) return;
+  const isAdmin = await isAdminNow(user.uId);
+  if (isAdmin === null) throw new UnauthorizedError();
+  if (!isAdmin) throw new ForbiddenError(message);
+}
+
 module.exports = {
+  assertSelfOrAdmin,
   authenticateJWT,
   ensureIsAdmin,
   ensureIsUserOrAdmin,
