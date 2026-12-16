@@ -9,7 +9,7 @@ Who may call each endpoint. This is the spec that the permission tasks implement
 | Public | No token needed |
 | Signed in | Any valid JWT (volunteer or admin) |
 | Self or admin | A volunteer may act only on their **own** user (id taken from the JWT, never trusted from the request); admins may act on anyone |
-| Admin | JWT with `isAdmin: true` |
+| Admin | Signed in, and `users.is_admin` is true in the database when the request arrives (the token's `isAdmin` isn't trusted for this) |
 
 Status: ✅ already enforced · ❌ **gap**, not enforced today (anyone, even signed out, can call it) · ⚠️ partially enforced
 
@@ -19,7 +19,7 @@ Status: ✅ already enforced · ❌ **gap**, not enforced today (anyone, even si
 |---|---|---|---|---|---|
 | GET | `/health` | Uptime / DB check | Public | ✅ Public | (none) |
 | POST | `/auth/get-token` | Sign in | Public | ✅ Public | (none) |
-| POST | `/users` | Sign up (body `isAdmin: true` allowed only for admins) | Public | ✅ Public, admin flag checked | (none) |
+| POST | `/users` | Sign up (body `isAdmin: true` allowed only for admins, and saved) | Public | ✅ Public, admin flag checked | CU-86bd4ax13 |
 | GET | `/users` | List every user with email and qualifications | Admin | ✅ Admin | CU-86bd4ax13 |
 | GET | `/users/:username` | One user's profile and qualifications | Self or admin | ✅ Self or admin | CU-86bd4ax13 |
 | POST | `/users/qualify/:uId` | Qualify a user for roles | Admin | ✅ Admin | CU-86bd4ax13 |

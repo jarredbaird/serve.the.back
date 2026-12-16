@@ -4,6 +4,7 @@
 
 const jwt = require("jsonwebtoken");
 const { SECRET_KEY } = require("../config");
+const db = require("../db");
 const { UnauthorizedError, ForbiddenError } = require("../expressError");
 
 /** Middleware: Authenticate user.
@@ -42,18 +43,49 @@ function ensureLoggedIn(req, res, next) {
   }
 }
 
-function ensureIsAdmin(req, res, next) {
+/** Look up whether a signed-in user is an admin right now.
+ *
+ * The token's isAdmin can be up to JWT_EXPIRES_IN old, so a demoted admin
+ * would keep admin access until it expires. Admin checks ask the database
+ * instead (one small query, and only on admin actions).
+ *
+ * Returns true or false, or null if the user no longer exists.
+ */
+
+async function isAdminNow(uId) {
+  const result = await db.query(
+    `SELECT is_admin AS "isAdmin" FROM users WHERE u_id = $1`,
+    [uId]
+  );
+  const row = result.rows[0];
+  return row ? row.isAdmin === true : null;
+}
+
+/** Middleware: signed in, and users.is_admin is true in the database.
+ *
+ * 401 if signed out or the user no longer exists; 403 if not an admin.
+ */
+
+async function ensureIsAdmin(req, res, next) {
   try {
-    if (!res.locals.user) throw new UnauthorizedError();
-    if (!res.locals.user.isAdmin)
-      throw new ForbiddenError("User must have admin privileges");
+    const user = res.locals.user;
+    if (!user) throw new UnauthorizedError();
+    const isAdmin = await isAdminNow(user.uId);
+    if (isAdmin === null) throw new UnauthorizedError();
+    if (!isAdmin) throw new ForbiddenError("User must have admin privileges");
     return next();
   } catch (err) {
     return next(err);
   }
 }
 
-function ensureIsUserOrAdmin(req, res, next) {
+/** Middleware: the user named in the URL (username or uId), or an admin.
+ *
+ * Acting on yourself needs only the token. Acting on someone else checks
+ * admin status in the database, the same way ensureIsAdmin does.
+ */
+
+async function ensureIsUserOrAdmin(req, res, next) {
   try {
     const user = res.locals.user;
     if (!user) throw new UnauthorizedError();
@@ -61,7 +93,10 @@ function ensureIsUserOrAdmin(req, res, next) {
     const isSelf =
       (username !== undefined && user.username === username) ||
       (uId !== undefined && String(user.uId) === String(uId));
-    if (!(user.isAdmin || isSelf))
+    if (isSelf) return next();
+    const isAdmin = await isAdminNow(user.uId);
+    if (isAdmin === null) throw new UnauthorizedError();
+    if (!isAdmin)
       throw new ForbiddenError("You can only request your own information");
     return next();
   } catch (err) {
@@ -74,4 +109,5 @@ module.exports = {
   ensureIsAdmin,
   ensureIsUserOrAdmin,
   ensureLoggedIn,
+  isAdminNow,
 };
