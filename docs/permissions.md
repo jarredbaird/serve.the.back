@@ -32,18 +32,18 @@ Status: ✅ already enforced · ❌ **gap**, not enforced today (anyone, even si
 | GET | `/scheduled-events/roles` | Events with each role slot and who fills it | Signed in | ✅ Signed in | CU-86bd4ax13 |
 | POST | `/scheduled-events` | Put an event on the calendar | Admin | ✅ Admin | CU-86bd4ax13 |
 | GET | `/scheduled-users` | Every assignment, all users | Admin | ✅ Admin | CU-86bd4ax13 |
-| GET | `/scheduled-users/:uId` | One user's assignments | Self or admin | ❌ Public | CU-86bd4ax19 |
-| POST | `/scheduled-users` | Sign a user up for a slot | Self or admin | ❌ Public (any `uId` in the body) | CU-86bd4ax19 |
-| DELETE | `/scheduled-users` | Remove a user from a slot | Self or admin | ❌ Public (any `uId` in the body) | CU-86bd4ax19 |
+| GET | `/scheduled-users/:uId` | One user's assignments | Self or admin | ✅ Self or admin | CU-86bd4ax19 |
+| POST | `/scheduled-users` | Sign a user up for a slot | Self or admin | ✅ Self or admin (body `uId` must be the caller's own unless admin) | CU-86bd4ax19 |
+| DELETE | `/scheduled-users` | Remove a user from a slot | Self or admin | ✅ Self or admin (body `uId` must be the caller's own unless admin) | CU-86bd4ax19 |
 | GET | `/schedule-user/:uId` | Open slots a user is qualified for | Self or admin | ✅ Self or admin (looks up the id by username) | CU-86bd4ax1e (read `uId` from the token instead) |
 
-**Summary:** 19 endpoints. 15 are correct today, 1 is correct but inefficient, and **3 are still open to anyone**: the self-or-admin `/scheduled-users` routes, fixed by CU-86bd4ax19.
+**Summary:** 19 endpoints, all enforced. The last three open ones, the self-or-admin `/scheduled-users` routes, were closed by CU-86bd4ax19 and are covered by `__tests__/scheduledUsers.permissions.test.js` (`npm test`).
 
 ## Other findings
 
 - ~~`routes/roles.js`, `routes/scheduledEvents.js`, `routes/scheduledUsers.js` and `routes/users.js` import `ensureCorrectUserOrAdmin` and `ensureAdmin`, which don't exist in `middleware/auth.js`.~~ Fixed in CU-86bd4ax13: they now import the real `ensureIsAdmin` / `ensureLoggedIn` / `ensureIsUserOrAdmin`.
 - JWTs never expire and carry only `username` and `isAdmin`. CU-86bd4ax1e adds an expiry and `uId`.
-- `POST /scheduled-users` checks that the user is *qualified* for the role (SQL join) but not that the caller *is* that user.
+- `POST /scheduled-users` checks that the user is *qualified* for the role (SQL join), and since CU-86bd4ax19 also that the caller *is* that user or an admin.
 
 ## Frontend impact
 

@@ -30,6 +30,12 @@ Seeded logins (password is `password` for all):
 
 Config comes from env vars (see `.env.example`): `DATABASE_URL`, `SECRET_KEY`, `PORT`, `NODE_ENV`.
 
+## Tests
+
+```bash
+npm test   # permission tests; the database is mocked, so no Postgres needed
+```
+
 ## Permissions
 
 Who may call each endpoint, and which endpoints are not yet enforced: [docs/permissions.md](docs/permissions.md).
