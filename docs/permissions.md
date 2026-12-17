@@ -37,7 +37,9 @@ Status: ✅ already enforced · ❌ **gap**, not enforced today (anyone, even si
 | DELETE | `/scheduled-users` | Remove a user from a slot | Self or admin | ✅ Self or admin (body `uId` must be the caller's own unless admin) | CU-86bd4ax19 |
 | GET | `/schedule-user/:uId` | Open slots a user is qualified for | Self or admin | ✅ Self or admin (looks up the id by username) | CU-86bd4ax1e (read `uId` from the token instead) |
 
-**Summary:** 19 endpoints, all enforced. The last three open ones, the self-or-admin `/scheduled-users` routes, were closed by CU-86bd4ax19 and are covered by `__tests__/scheduledUsers.permissions.test.js` (`npm test`).
+**Summary:** 19 endpoints, all enforced. The last three open ones, the self-or-admin `/scheduled-users` routes, were closed by CU-86bd4ax19 and are also covered by `__tests__/scheduledUsers.permissions.test.js`.
+
+**Tests:** `__tests__/permissions.test.js` (CU-86bd4ax1q) checks every row of this table against the `serve_test` database: signed out, volunteer and admin for each route, expired and forged tokens, and a demoted admin. It also fails if a route is added here without tests. Run with `npm test`.
 
 ## Other findings
 
