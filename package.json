@@ -39,7 +39,11 @@
     "node": ">=20"
   },
   "jest": {
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "globalSetup": "<rootDir>/__tests__/helpers/globalSetup.js",
+    "testMatch": [
+      "**/__tests__/**/*.test.js"
+    ]
   },
   "devDependencies": {
     "jest": "^30.5.2",

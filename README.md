@@ -33,8 +33,13 @@ Config comes from env vars (see `.env.example`): `DATABASE_URL`, `SECRET_KEY`, `
 ## Tests
 
 ```bash
-npm test   # permission tests; the database is mocked, so no Postgres needed
+npm test   # permission tests for every route in docs/permissions.md
 ```
+
+The tests need the local Postgres running (see Run locally). The first run creates a `serve_test` database and applies the migrations; every test then rebuilds its own rows there, so your `serve` database is never touched.
+
+- `__tests__/permissions.test.js` runs against `serve_test`: each route is called signed out, as a volunteer and as an admin, with expired, forged and old-format tokens, and as a demoted admin whose token still says admin. Refused calls are also checked to write nothing.
+- `__tests__/scheduledUsers.permissions.test.js` mocks the database and covers the `/scheduled-users` routes in more detail.
 
 ## Permissions
 
