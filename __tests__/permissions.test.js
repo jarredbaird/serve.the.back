@@ -73,7 +73,7 @@ const ADMIN_ROUTES = [
   {
     method: "GET",
     path: "/ministries",
-    ok: 201, // the route answers 201 to a GET today
+    ok: 200,
     request: () => ({ path: "/ministries" }),
   },
   {
