@@ -1,0 +1,28 @@
+# Checks that the Bicep in infra/ compiles and passes the linter (CU-86bd5gn2a).
+# Nothing here signs in to Azure or creates anything.
+name: Infra
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["infra/**", ".github/workflows/infra.yml"]
+  push:
+    branches: [main]
+    paths: ["infra/**", ".github/workflows/infra.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  bicep:
+    name: bicep build and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ALERT_EMAIL: ci@example.com
+    steps:
+      - uses: actions/checkout@v4
+      - run: az bicep install
+      - run: az bicep build --file infra/main.bicep --stdout > /dev/null
+      - run: az bicep lint --file infra/main.bicep
+      - run: az bicep build-params --file infra/main.bicepparam --stdout > /dev/null
