@@ -7,6 +7,9 @@
  *
  * Every seeded user's password is "password" (or $SEED_PASSWORD if set).
  * Admin login: admin@serve.test / password
+ *
+ * Never run this on a live database: it wipes every table. For live data with
+ * no users, load seeds/sample-data.sql instead.
  */
 
 const bcrypt = require("bcrypt");
