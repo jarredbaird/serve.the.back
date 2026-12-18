@@ -1,0 +1,57 @@
+# Builds the API's Docker image on every pull request and checks that
+# `docker compose up` gives a working API from a fresh clone (CU-86bd5gn27).
+name: Docker
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compose-smoke-test:
+    name: docker compose smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and start the stack
+        run: docker compose up --detach --build
+
+      - name: Wait for /health
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:3001/health; then echo; exit 0; fi
+            sleep 2
+          done
+          echo "API never became healthy" >&2
+          exit 1
+
+      - name: Sign in as the seeded admin
+        run: |
+          status=$(curl -s -o /tmp/token.json -w '%{http_code}' \
+            -H 'Content-Type: application/json' \
+            -d '{"username":"admin@serve.test","password":"password"}' \
+            http://localhost:3001/auth/get-token)
+          echo "HTTP $status"
+          test "$status" = 201
+          jq -e '.token | length > 0' /tmp/token.json > /dev/null
+
+      - name: The API runs as a non-root user
+        run: test "$(docker compose exec -T api id -u)" != "0"
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes

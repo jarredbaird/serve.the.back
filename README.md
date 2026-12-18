@@ -12,6 +12,19 @@ npm run db:reset   # build the schema from migrations + seed demo data
 npm run dev        # http://localhost:3001
 ```
 
+## Run with Docker
+
+No local Postgres or Node needed, only Docker:
+
+```bash
+docker compose up --build   # Postgres + migrations + demo data + API on http://localhost:3001
+```
+
+- Each `up` re-applies migrations and **re-seeds the demo data** (wipes rows). Use `SEED=false docker compose up` to keep your data.
+- `docker compose down -v` stops everything and deletes the database volume.
+- The image ([`Dockerfile`](Dockerfile)) is multi-stage, installs production packages only, runs as the non-root `node` user and has a `/health` health check. It is the same image that production runs.
+- CI ([`.github/workflows/docker.yml`](.github/workflows/docker.yml)) builds it on every pull request, starts the stack and signs in as the seeded admin.
+
 ## Database migrations
 
 The schema lives in [`migrations/`](migrations) (node-pg-migrate). Never edit an applied migration; add a new one.
