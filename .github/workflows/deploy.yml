@@ -1,0 +1,117 @@
+# Deploys the API to Azure on every push to main (CU-86bd5gn2b).
+#
+#   1. Build the Docker image and push it to ghcr.io (no Azure needed).
+#   2. Sign in to Azure with OIDC: GitHub's short-lived token is exchanged
+#      for the id-serve-deploy identity (infra/). No Azure keys are stored.
+#   3. Run migrations with the caj-serve-migrate job, roll out the new image,
+#      and smoke-test /health.
+#
+# Step 2 onwards is skipped until the repo has the AZURE_CLIENT_ID,
+# AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID Actions *variables* (see infra/README.md).
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/serve.the.back
+  RESOURCE_GROUP: rg-serve
+  CONTAINER_APP: ca-serve-api
+  MIGRATE_JOB: caj-serve-migrate
+
+jobs:
+  image:
+    name: build and push image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ env.IMAGE }}:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:main
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+  deploy:
+    name: deploy to Azure
+    needs: image
+    if: vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # lets azure/login request the OIDC token
+    env:
+      NEW_IMAGE: ${{ needs.image.outputs.image }}
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Allow az extensions to install without a prompt
+        run: az config set extension.use_dynamic_install=yes_without_prompt
+
+      - name: Run database migrations
+        run: |
+          az containerapp job update -n "$MIGRATE_JOB" -g "$RESOURCE_GROUP" --image "$NEW_IMAGE" --output none
+          run=$(az containerapp job start -n "$MIGRATE_JOB" -g "$RESOURCE_GROUP" --query name -o tsv)
+          echo "Migration run: $run"
+          for i in $(seq 1 60); do
+            status=$(az containerapp job execution show -n "$MIGRATE_JOB" -g "$RESOURCE_GROUP" \
+              --job-execution-name "$run" --query properties.status -o tsv)
+            echo "status: $status"
+            case "$status" in
+              Succeeded) exit 0 ;;
+              Failed|Stopped|Degraded) echo "Migrations did not succeed; the API was not updated." >&2; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "Migrations timed out" >&2
+          exit 1
+
+      - name: Roll out the new API image
+        run: az containerapp update -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" --image "$NEW_IMAGE" --output none
+
+      - name: Smoke test /health
+        run: |
+          fqdn=$(az containerapp show -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" \
+            --query properties.configuration.ingress.fqdn -o tsv)
+          # Allow for a cold start from zero replicas and a sleeping Neon database.
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 20 "https://$fqdn/health"; then
+              echo
+              echo "Live: https://$fqdn"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "https://$fqdn/health never returned 200" >&2
+          exit 1
