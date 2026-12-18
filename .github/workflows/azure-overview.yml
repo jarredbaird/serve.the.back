@@ -1,0 +1,184 @@
+# A read-only look at the Azure subscription, run by hand (CU-86bd5gn0v).
+#
+# Signs in with OIDC as id-serve-reader, an identity that has only the Reader
+# role on the subscription. It can't change anything, and Reader can't read
+# Key Vault secrets, keys or connection strings. The deploy identity
+# (id-serve-deploy) is not used here.
+#
+# The job runs in the "azure-read" environment, so GitHub's token says
+# "environment:azure-read" instead of "ref:refs/heads/main". Only the reader
+# identity trusts that, and the reader identity trusts nothing else, so this
+# workflow can't sign in as the deploy identity and the deploy can't sign in
+# as the reader.
+#
+# The overview goes to the job summary and the log. This repo is public, so
+# anyone can read the log: the job prints names, types, regions and states
+# only, never ids, tags, keys or settings, and masks the subscription and
+# tenant ids.
+#
+# Setup (once): infra/README.md, "Read-only access". Needs the
+# AZURE_READER_CLIENT_ID Actions variable, plus the AZURE_TENANT_ID and
+# AZURE_SUBSCRIPTION_ID variables the deploy already uses.
+name: Azure overview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azure-overview
+  cancel-in-progress: false
+
+env:
+  RESOURCE_GROUP: rg-serve
+  CONTAINER_APP: ca-serve-api
+  MIGRATE_JOB: caj-serve-migrate
+  STATIC_WEB_APP: swa-serve
+
+jobs:
+  overview:
+    name: read-only Azure overview
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: azure-read
+    permissions:
+      contents: read
+      id-token: write # lets azure/login request the OIDC token
+    steps:
+      - name: Mask ids and check setup
+        env:
+          READER_CLIENT_ID: ${{ vars.AZURE_READER_CLIENT_ID }}
+          TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          for v in "$READER_CLIENT_ID" "$TENANT_ID" "$SUBSCRIPTION_ID"; do
+            [ -n "$v" ] && echo "::add-mask::$v"
+          done
+          missing=""
+          [ -z "$READER_CLIENT_ID" ] && missing="$missing AZURE_READER_CLIENT_ID"
+          [ -z "$TENANT_ID" ] && missing="$missing AZURE_TENANT_ID"
+          [ -z "$SUBSCRIPTION_ID" ] && missing="$missing AZURE_SUBSCRIPTION_ID"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing Actions variables:$missing. See infra/README.md, \"Read-only access\"."
+            exit 1
+          fi
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_READER_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Allow az extensions to install without a prompt
+        run: az config set extension.use_dynamic_install=yes_without_prompt
+
+      - name: Write the overview
+        run: |
+          out="$RUNNER_TEMP/overview.md"
+          failed=0
+
+          # A markdown table from a JSON array of flat objects.
+          md_table() {
+            jq -r '
+              def cell: if . == null then "" else tostring | gsub("\\|"; "\\|") | gsub("\n"; " ") end;
+              if length == 0 then "_None._" else
+                (.[0] | keys_unsorted) as $k
+                | ("| " + ($k | join(" | ")) + " |"),
+                  ("|" + ($k | map("---") | join("|")) + "|"),
+                  (.[] | "| " + ([.[$k[]] | cell] | join(" | ")) + " |")
+              end'
+          }
+
+          # A two-column table from one JSON object.
+          kv_table() {
+            jq -r '
+              def cell: if . == null then "" else tostring | gsub("\\|"; "\\|") | gsub("\n"; " ") end;
+              "| | |", "|---|---|", (to_entries[] | "| \(.key) | \(.value | cell) |")'
+          }
+
+          # section TITLE FORMAT COMMAND...: runs a read-only az command and
+          # writes its output as a table, or a note if it can't be read.
+          section() {
+            local title="$1" format="$2"; shift 2
+            local json
+            echo "## $title" >> "$out"
+            echo >> "$out"
+            if json=$("$@" -o json 2> "$RUNNER_TEMP/err.txt"); then
+              "$format" <<< "$json" >> "$out"
+            else
+              failed=1
+              echo "_Couldn't read this: $(head -c 300 "$RUNNER_TEMP/err.txt" | tr '\n' ' ')_" >> "$out"
+            fi
+            echo >> "$out"
+          }
+
+          # http_status URL: the HTTP status a public URL answers with.
+          http_status() {
+            local code
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$1" || true)
+            if [ -z "$code" ] || [ "$code" = 000 ]; then echo "no answer"; else echo "$code"; fi
+          }
+
+          {
+            echo "# Azure overview"
+            echo
+            echo "Read at $(date -u '+%Y-%m-%d %H:%M UTC') by the read-only identity. Ids are left out."
+            echo
+          } > "$out"
+
+          section "Subscription" kv_table \
+            az account show --query "{name:name, state:state, signedInAs:user.type}"
+
+          section "Resource groups" md_table \
+            az group list --query "sort_by([].{name:name, location:location, state:properties.provisioningState}, &name)"
+
+          section "Resources" md_table \
+            az resource list --query "sort_by([].{group:resourceGroup, name:name, type:type, location:location, sku:sku.name}, &join('', [group, name]))"
+
+          section "API: Container App $CONTAINER_APP" kv_table \
+            az containerapp show -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" --query "{running:properties.runningStatus, provisioning:properties.provisioningState, url:join('', ['https://', properties.configuration.ingress.fqdn]), image:properties.template.containers[0].image, cpu:properties.template.containers[0].resources.cpu, memory:properties.template.containers[0].resources.memory, minReplicas:properties.template.scale.minReplicas, maxReplicas:properties.template.scale.maxReplicas, latestRevision:properties.latestRevisionName, latestReadyRevision:properties.latestReadyRevisionName}"
+
+          section "API: revisions" md_table \
+            az containerapp revision list -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" --query "sort_by([].{name:name, created:properties.createdTime, active:properties.active, traffic:properties.trafficWeight, replicas:properties.replicas, health:properties.healthState, running:properties.runningState}, &created)"
+
+          section "API: last migration runs ($MIGRATE_JOB)" md_table \
+            az containerapp job execution list -n "$MIGRATE_JOB" -g "$RESOURCE_GROUP" --query "reverse(sort_by([].{name:name, started:properties.startTime, ended:properties.endTime, status:properties.status}, &to_string(started)))[:5]"
+
+          fqdn=$(az containerapp show -n "$CONTAINER_APP" -g "$RESOURCE_GROUP" --query properties.configuration.ingress.fqdn -o tsv 2>/dev/null || true)
+          if [ -n "$fqdn" ]; then
+            {
+              echo "API \`/health\` answered **$(http_status "https://$fqdn/health")**. A cold start from zero replicas can take a while, so one slow answer isn't a failure."
+              echo
+            } >> "$out"
+          fi
+
+          section "Site: Static Web App $STATIC_WEB_APP" kv_table \
+            az staticwebapp show -n "$STATIC_WEB_APP" -g "$RESOURCE_GROUP" --query "{url:join('', ['https://', defaultHostname]), sku:sku.name, location:location, customDomains:join(', ', customDomains || \`[]\`)}"
+
+          section "Site: environments" md_table \
+            az staticwebapp environment list -n "$STATIC_WEB_APP" -g "$RESOURCE_GROUP" --query "[].{name:name, status:status, updated:lastUpdatedOn, branch:sourceBranch}"
+
+          host=$(az staticwebapp show -n "$STATIC_WEB_APP" -g "$RESOURCE_GROUP" --query defaultHostname -o tsv 2>/dev/null || true)
+          if [ -n "$host" ]; then
+            {
+              echo "Site home page answered **$(http_status "https://$host/")**."
+              echo
+            } >> "$out"
+          fi
+
+          # Belt and braces: drop anything shaped like an Azure id (a GUID).
+          sed -i -E 's/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/<id>/g' "$out"
+
+          cat "$out" >> "$GITHUB_STEP_SUMMARY"
+          echo "----- overview -----"
+          cat "$out"
+
+          if [ "$failed" = 1 ]; then
+            echo "::warning::Some parts of the overview couldn't be read; see the notes in the summary."
+          fi
+
+      - name: Sign out
+        if: always()
+        run: az logout || true
