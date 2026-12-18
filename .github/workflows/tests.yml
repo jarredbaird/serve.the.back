@@ -64,3 +64,20 @@ jobs:
 
       - name: Run tests
         run: npm test -- --ci
+
+      # seeds/sample-data.sql is the no-users sample data for live databases.
+      # Load it into an empty serve_test, check the counts, then check that a
+      # second run is refused and leaves the data as it was.
+      - name: Check the sample data script
+        env:
+          PGDATABASE: serve_test
+        run: |
+          psql -v ON_ERROR_STOP=1 -q -c "TRUNCATE scheduled_users, scheduled_events, event_template_required_roles, event_templates, user_qualified_roles, roles, users, ministries RESTART IDENTITY CASCADE"
+          psql -v ON_ERROR_STOP=1 -q -f seeds/sample-data.sql
+          counts=$(psql -tA -c "SELECT concat_ws(',', (SELECT count(*) FROM ministries), (SELECT count(*) FROM roles), (SELECT count(*) FROM event_templates), (SELECT count(*) FROM event_template_required_roles), (SELECT count(*) FROM scheduled_events), (SELECT count(*) FROM users), (SELECT count(*) FROM scheduled_users))")
+          echo "ministries,roles,templates,slots,events,users,filled: $counts"
+          test "$counts" = "5,20,3,28,15,0,0"
+          if psql -v ON_ERROR_STOP=1 -q -f seeds/sample-data.sql; then
+            echo "A second run should have been refused"; exit 1
+          fi
+          test "$(psql -tA -c 'SELECT count(*) FROM scheduled_events')" = "15"

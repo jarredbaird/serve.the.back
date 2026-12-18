@@ -41,6 +41,8 @@ Seeded logins (password is `password` for all):
 - admin: `admin@serve.test`
 - volunteers: `<first>.<last>@serve.test`, e.g. `sarah.mitchell@serve.test`
 
+For a live database, never run `seed.js`: it wipes every table and creates those known logins. Load [`seeds/sample-data.sql`](seeds/sample-data.sql) instead, for example in the Neon SQL Editor. It adds the same ministries, roles, templates and schedule with no users, and refuses to run if that data already exists.
+
 Config comes from env vars (see `.env.example`): `DATABASE_URL`, `SECRET_KEY`, `PORT`, `NODE_ENV`.
 
 ## Tests
