@@ -1,0 +1,46 @@
+# Local development stack (CU-86bd5gn27): Postgres + migrations/seed + the API.
+#
+#   docker compose up --build        # API on http://localhost:3001
+#   SEED=false docker compose up     # keep your data (skip re-seeding)
+#   docker compose down -v           # stop and delete the database volume
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: serve
+      POSTGRES_PASSWORD: serve
+      POSTGRES_DB: serve
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U serve -d serve"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # One-shot: apply migrations, then load the demo data (wipes existing rows).
+  setup:
+    build: .
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://serve:serve@db:5432/serve
+      SEED: ${SEED:-true}
+    command: ["sh", "-c", "node migrate.js up && if [ \"$$SEED\" = true ]; then node seed.js; fi"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: .
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://serve:serve@db:5432/serve
+      SECRET_KEY: local-dev-secret
+    ports:
+      - "3001:3001"
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+
+volumes:
+  db-data:

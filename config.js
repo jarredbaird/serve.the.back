@@ -30,10 +30,15 @@ function getDatabaseUri() {
 // WJB: Evaluate in 2021 if this should be increased to 13 for non-test use
 const BCRYPT_WORK_FACTOR = process.env.NODE_ENV === "test" ? 1 : 12;
 
+// Never print the database password: production logs are shipped to Azure.
+function redact(uri) {
+  return uri.replace(/\/\/([^:/@]+):[^@]*@/, "//$1:****@");
+}
+
 console.log("Serve Config:".green);
 console.log("PORT:".yellow, PORT.toString());
 console.log("BCRYPT_WORK_FACTOR".yellow, BCRYPT_WORK_FACTOR);
-console.log("Database:".yellow, getDatabaseUri());
+console.log("Database:".yellow, redact(getDatabaseUri()));
 console.log("---");
 
 module.exports = {
