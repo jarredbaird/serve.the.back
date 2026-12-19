@@ -2,10 +2,9 @@
 
 /** Routes for ministries. */
 
-const jsonschema = require("jsonschema");
+const { ensureValid } = require("../helpers/validate");
 const express = require("express");
 const { ensureIsAdmin } = require("../middleware/auth");
-const { BadRequestError } = require("../expressError");
 const Ministry = require("../models/ministry");
 const createMinistrySchema = require("../schemas/createMinistry.json");
 
@@ -25,11 +24,7 @@ router.get("/", ensureIsAdmin, async (req, res, next) => {
 /* Create a new ministry */
 router.post("/", ensureIsAdmin, async (req, res, next) => {
   try {
-    const validator = jsonschema.validate(req.body, createMinistrySchema);
-    if (!validator.valid) {
-      const errs = validator.errors.map((e) => e.stack);
-      throw new BadRequestError(errs);
-    }
+    ensureValid(req.body, createMinistrySchema);
     const results = await Ministry.create(req.body);
     return res.status(201).json(results);
   } catch (err) {

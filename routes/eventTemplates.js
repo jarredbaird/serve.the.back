@@ -2,10 +2,9 @@
 
 /** Routes for eventTemplates. */
 
-const jsonschema = require("jsonschema");
+const { ensureValid } = require("../helpers/validate");
 const express = require("express");
 const { ensureLoggedIn, ensureIsAdmin } = require("../middleware/auth");
-const { BadRequestError } = require("../expressError");
 const EventTemplate = require("../models/eventTemplate");
 const createEventTemplateSchema = require("../schemas/createEventTemplate.json");
 
@@ -15,11 +14,7 @@ const router = express.Router();
 
 router.post("/", ensureIsAdmin, async (req, res, next) => {
   try {
-    const validator = jsonschema.validate(req.body, createEventTemplateSchema);
-    if (!validator.valid) {
-      const errs = validator.errors.map((e) => e.stack);
-      throw new BadRequestError(errs);
-    }
+    ensureValid(req.body, createEventTemplateSchema);
     const createdEventTemplate = await EventTemplate.create(req.body);
     return res.status(201).json(createdEventTemplate);
   } catch (err) {
