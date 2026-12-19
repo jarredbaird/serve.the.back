@@ -68,3 +68,44 @@ Notes:
 - Re-running sets the API image back to `:main`, which is the newest main build, so it only starts a new revision.
 - Key Vault keeps deleted vaults for 7 days. To recreate from scratch within that window, purge it: `az keyvault purge -n kv-serve-<unique>`.
 - If the first run fails with a Key Vault access error, the new role assignment hadn't reached Key Vault yet; run it again.
+
+## Read-only access (Azure overview)
+
+The [Azure overview](../.github/workflows/azure-overview.yml) workflow lists the subscription's resource groups and resources and the state of the API and the site, so you (or Claude) can look at Azure without the portal. Run it from Actions > Azure overview > **Run workflow**; the result is in the run's summary.
+
+It signs in as its own identity, `id-serve-reader`, which has only the **Reader** role on the subscription. Reader can't change anything and can't read Key Vault secrets, keys or connection strings. It's kept apart from the deploy identity:
+
+- It lives in its own resource group, `rg-serve-reader`, so the deploy identity (Contributor on `rg-serve`) can't change it.
+- Its federated credential trusts only the `azure-read` GitHub environment (`repo:jarredbaird/serve.the.back:environment:azure-read`), which only this workflow uses. The deploy identity trusts only `ref:refs/heads/main`, so neither workflow can sign in as the other's identity.
+
+This repo is public, so anyone can read a run's log. The workflow prints names, types, regions and states only, and masks the subscription and tenant ids.
+
+Set it up once, with Owner (or User Access Administrator) on the subscription:
+
+```bash
+SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+
+az group create -n rg-serve-reader -l eastus
+az identity create -g rg-serve-reader -n id-serve-reader
+
+PRINCIPAL_ID=$(az identity show -g rg-serve-reader -n id-serve-reader --query principalId -o tsv)
+READER_CLIENT_ID=$(az identity show -g rg-serve-reader -n id-serve-reader --query clientId -o tsv)
+
+az role assignment create \
+  --assignee-object-id "$PRINCIPAL_ID" --assignee-principal-type ServicePrincipal \
+  --role Reader --scope "/subscriptions/$SUBSCRIPTION_ID"
+
+az identity federated-credential create \
+  -g rg-serve-reader --identity-name id-serve-reader -n github-serve-the-back-azure-read \
+  --issuer https://token.actions.githubusercontent.com \
+  --subject repo:jarredbaird/serve.the.back:environment:azure-read \
+  --audiences api://AzureADTokenExchange
+
+echo "$READER_CLIENT_ID"
+```
+
+Then add the printed client id as the **`AZURE_READER_CLIENT_ID`** Actions variable in this repo (Settings > Secrets and variables > Actions > Variables), or run `gh variable set AZURE_READER_CLIENT_ID -R jarredbaird/serve.the.back -b "$READER_CLIENT_ID"`. It's an identifier, not a secret. The workflow also reads the `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` variables the deploy already uses. GitHub creates the `azure-read` environment on the first run.
+
+A new role assignment can take a few minutes to apply, so a run right after setup may fail to sign in once.
+
+To remove it all: `az group delete -n rg-serve-reader` (deleting the identity also ends its role assignment, which you can tidy with `az role assignment list --role Reader --scope "/subscriptions/$SUBSCRIPTION_ID"`).
