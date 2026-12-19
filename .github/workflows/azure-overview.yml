@@ -13,12 +13,12 @@
 #
 # The overview goes to the job summary and the log. This repo is public, so
 # anyone can read the log: the job prints names, types, regions and states
-# only, never ids, tags, keys or settings, and masks the subscription and
-# tenant ids.
+# only, never ids, tags, keys or settings. The client, tenant and subscription
+# ids are Actions secrets, so GitHub hides them in the log.
 #
 # Setup (once): infra/README.md, "Read-only access". Needs the
-# AZURE_READER_CLIENT_ID Actions variable, plus the AZURE_TENANT_ID and
-# AZURE_SUBSCRIPTION_ID variables the deploy already uses.
+# AZURE_READER_CLIENT_ID Actions secret, plus the AZURE_TENANT_ID and
+# AZURE_SUBSCRIPTION_ID secrets the deploy already uses.
 name: Azure overview
 
 on:
@@ -47,29 +47,26 @@ jobs:
       contents: read
       id-token: write # lets azure/login request the OIDC token
     steps:
-      - name: Mask ids and check setup
+      - name: Check setup
         env:
-          READER_CLIENT_ID: ${{ vars.AZURE_READER_CLIENT_ID }}
-          TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
-          SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          READER_CLIENT_ID: ${{ secrets.AZURE_READER_CLIENT_ID }}
+          TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
         run: |
-          for v in "$READER_CLIENT_ID" "$TENANT_ID" "$SUBSCRIPTION_ID"; do
-            [ -n "$v" ] && echo "::add-mask::$v"
-          done
           missing=""
           [ -z "$READER_CLIENT_ID" ] && missing="$missing AZURE_READER_CLIENT_ID"
           [ -z "$TENANT_ID" ] && missing="$missing AZURE_TENANT_ID"
           [ -z "$SUBSCRIPTION_ID" ] && missing="$missing AZURE_SUBSCRIPTION_ID"
           if [ -n "$missing" ]; then
-            echo "::error::Missing Actions variables:$missing. See infra/README.md, \"Read-only access\"."
+            echo "::error::Missing Actions secrets:$missing. See infra/README.md, \"Read-only access\"."
             exit 1
           fi
 
       - uses: azure/login@v2
         with:
-          client-id: ${{ vars.AZURE_READER_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ secrets.AZURE_READER_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Allow az extensions to install without a prompt
         run: az config set extension.use_dynamic_install=yes_without_prompt

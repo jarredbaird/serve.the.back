@@ -59,7 +59,7 @@ az deployment sub create   -l eastus -f infra/main.bicep -p infra/main.biceppara
 
 Before the first run, the API image must exist: merge the Docker and deploy pipeline pull requests so `ghcr.io/jarredbaird/serve.the.back:main` is published (public, like the repo).
 
-Then copy the `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` outputs into **Actions variables** (Settings > Secrets and variables > Actions > Variables) in both repos. They are identifiers, not secrets; the pipelines skip the Azure steps until they're set.
+Then copy the `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` outputs into **Actions secrets** (Settings > Secrets and variables > Actions > Secrets) in both repos. They are identifiers rather than passwords, but both repos are public, and GitHub prints variables in the run logs while it hides secrets. The pipelines skip the Azure steps until they're set.
 
 Changing a secret later: set the matching `SERVE_...` variable and re-run, or `az keyvault secret set`. The API picks up new values on its next revision.
 
@@ -78,7 +78,7 @@ It signs in as its own identity, `id-serve-reader`, which has only the **Reader*
 - It lives in its own resource group, `rg-serve-reader`, so the deploy identity (Contributor on `rg-serve`) can't change it.
 - Its federated credential trusts only the `azure-read` GitHub environment (`repo:jarredbaird/serve.the.back:environment:azure-read`), which only this workflow uses. The deploy identity trusts only `ref:refs/heads/main`, so neither workflow can sign in as the other's identity.
 
-This repo is public, so anyone can read a run's log. The workflow prints names, types, regions and states only, and masks the subscription and tenant ids.
+This repo is public, so anyone can read a run's log. The workflow prints names, types, regions and states only. The ids it signs in with are Actions secrets, so GitHub hides them in the log.
 
 Set it up once, with Owner (or User Access Administrator) on the subscription:
 
@@ -104,7 +104,7 @@ az identity federated-credential create \
 echo "$READER_CLIENT_ID"
 ```
 
-Then add the printed client id as the **`AZURE_READER_CLIENT_ID`** Actions variable in this repo (Settings > Secrets and variables > Actions > Variables), or run `gh variable set AZURE_READER_CLIENT_ID -R jarredbaird/serve.the.back -b "$READER_CLIENT_ID"`. It's an identifier, not a secret. The workflow also reads the `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` variables the deploy already uses. GitHub creates the `azure-read` environment on the first run.
+Then add the printed client id as the **`AZURE_READER_CLIENT_ID`** Actions secret in this repo (Settings > Secrets and variables > Actions > Secrets), or run `gh secret set AZURE_READER_CLIENT_ID -R jarredbaird/serve.the.back -b "$READER_CLIENT_ID"`. It's an identifier, but as a secret GitHub keeps it out of the public log. The workflow also reads the `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` secrets the deploy already uses. GitHub creates the `azure-read` environment on the first run.
 
 A new role assignment can take a few minutes to apply, so a run right after setup may fail to sign in once.
 
