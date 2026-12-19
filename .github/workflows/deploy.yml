@@ -7,7 +7,9 @@
 #      and smoke-test /health.
 #
 # Step 2 onwards is skipped until the repo has the AZURE_CLIENT_ID,
-# AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID Actions *variables* (see infra/README.md).
+# AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID Actions *secrets* (see infra/README.md).
+# They're identifiers, not passwords, but as secrets GitHub hides them in the
+# public run logs.
 name: Deploy
 
 on:
@@ -38,7 +40,14 @@ jobs:
       packages: write
     outputs:
       image: ${{ env.IMAGE }}:${{ github.sha }}
+      azure-ready: ${{ steps.azure.outputs.ready }}
     steps:
+      # A job's "if" can't read secrets, so this step tells the deploy job
+      # whether the Azure sign-in is set up (true/false, never the value).
+      - name: Check the Azure sign-in is set up
+        id: azure
+        run: echo "ready=${{ secrets.AZURE_CLIENT_ID != '' }}" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v4
 
       - uses: docker/login-action@v3
@@ -61,7 +70,7 @@ jobs:
   deploy:
     name: deploy to Azure
     needs: image
-    if: vars.AZURE_CLIENT_ID != ''
+    if: needs.image.outputs.azure-ready == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -72,9 +81,9 @@ jobs:
     steps:
       - uses: azure/login@v2
         with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Allow az extensions to install without a prompt
         run: az config set extension.use_dynamic_install=yes_without_prompt
