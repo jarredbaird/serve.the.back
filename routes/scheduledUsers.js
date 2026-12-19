@@ -2,7 +2,7 @@
 
 /** Routes for scheduledUsers (who is signed up for which role slot). */
 
-const jsonschema = require("jsonschema");
+const { ensureValid } = require("../helpers/validate");
 const express = require("express");
 const {
   assertSelfOrAdmin,
@@ -10,18 +10,13 @@ const {
   ensureIsUserOrAdmin,
   ensureLoggedIn,
 } = require("../middleware/auth");
-const { BadRequestError } = require("../expressError");
 const ScheduledUser = require("../models/scheduledUser");
 const createScheduledUserSchema = require("../schemas/createScheduledUser.json");
 
 const router = express.Router();
 
 function validateBody(body) {
-  const validator = jsonschema.validate(body, createScheduledUserSchema);
-  if (!validator.valid) {
-    const errs = validator.errors.map((e) => e.stack);
-    throw new BadRequestError(errs);
-  }
+  ensureValid(body, createScheduledUserSchema);
 }
 
 /** Sign a user up for a role slot.

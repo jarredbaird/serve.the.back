@@ -2,10 +2,9 @@
 
 /** Routes for scheduledEvents. */
 
-const jsonschema = require("jsonschema");
+const { ensureValid } = require("../helpers/validate");
 const express = require("express");
 const { ensureLoggedIn, ensureIsAdmin } = require("../middleware/auth");
-const { BadRequestError } = require("../expressError");
 const ScheduledEvent = require("../models/scheduledEvent");
 const createScheduledEventSchema = require("../schemas/createScheduledEvent.json");
 
@@ -15,11 +14,7 @@ const router = express.Router();
 
 router.post("/", ensureIsAdmin, async (req, res, next) => {
   try {
-    const validator = jsonschema.validate(req.body, createScheduledEventSchema);
-    if (!validator.valid) {
-      const errs = validator.errors.map((e) => e.stack);
-      throw new BadRequestError(errs);
-    }
+    ensureValid(req.body, createScheduledEventSchema);
     const createdScheduledEvent = await ScheduledEvent.create(req.body);
     return res.status(201).json(createdScheduledEvent);
   } catch (err) {

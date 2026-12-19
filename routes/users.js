@@ -2,11 +2,11 @@
 
 /** Routes for users. */
 
-const jsonschema = require("jsonschema");
+const { ensureValid } = require("../helpers/validate");
 const { createToken } = require("../helpers/tokens");
 const express = require("express");
 const { ensureIsAdmin, ensureIsUserOrAdmin, isAdminNow } = require("../middleware/auth");
-const { BadRequestError, UnauthorizedError, ForbiddenError } = require("../expressError");
+const { UnauthorizedError, ForbiddenError } = require("../expressError");
 const User = require("../models/user");
 const userNewSchema = require("../schemas/userSignUp.json");
 
@@ -16,11 +16,7 @@ const router = express.Router();
 
 router.post("/", async (req, res, next) => {
   try {
-    const validator = jsonschema.validate(req.body, userNewSchema);
-    if (!validator.valid) {
-      const errs = validator.errors.map((e) => e.stack);
-      throw new BadRequestError(errs);
-    }
+    ensureValid(req.body, userNewSchema);
     // Only admins may create admins: 401 if signed out (the frontend signs
     // the user out), 403 if signed in but not an admin. Admin status comes
     // from the database, not the token.
