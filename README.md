@@ -43,7 +43,9 @@ Seeded logins (password is `password` for all):
 
 For a live database, never run `seed.js`: it wipes every table and creates those known logins. Load [`seeds/sample-data.sql`](seeds/sample-data.sql) instead, for example in the Neon SQL Editor. It adds the same ministries, roles, templates and schedule with no users, and refuses to run if that data already exists.
 
-Config comes from env vars (see `.env.example`): `DATABASE_URL`, `SECRET_KEY`, `PORT`, `NODE_ENV`.
+Config comes from env vars (see `.env.example`): `DATABASE_URL`, `SECRET_KEY`, `PORT`, `NODE_ENV`, `SITE_URL` (for links in emails).
+
+Locally, "Forgot password" prints the email with its link to the API's console instead of sending it.
 
 ## Tests
 

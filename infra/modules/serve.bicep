@@ -229,6 +229,7 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = {
             { name: 'NODE_ENV', value: 'production' }
             { name: 'PORT', value: '3001' }
             { name: 'CORS_ORIGIN', value: join(corsOrigins, ',') }
+            { name: 'SITE_URL', value: 'https://${site.properties.defaultHostname}' }
             { name: 'DATABASE_URL', secretRef: 'database-url' }
             { name: 'SECRET_KEY', secretRef: 'secret-key' }
           ]

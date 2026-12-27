@@ -18,6 +18,9 @@ function parseExpiresIn(value) {
 }
 const JWT_EXPIRES_IN = parseExpiresIn(process.env.JWT_EXPIRES_IN);
 
+// Where the site lives, for links in emails.
+const SITE_URL = (process.env.SITE_URL || "http://localhost:3000").replace(/\/+$/, "");
+
 // Use dev database, testing database, or via env var, production database
 function getDatabaseUri() {
   return process.env.NODE_ENV === "test"
@@ -45,6 +48,7 @@ module.exports = {
   SECRET_KEY,
   JWT_EXPIRES_IN,
   PORT,
+  SITE_URL,
   BCRYPT_WORK_FACTOR,
   getDatabaseUri,
 };

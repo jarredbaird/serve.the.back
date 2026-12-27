@@ -392,8 +392,15 @@ describe("The matrix in docs/permissions.md", () => {
       ...SIGNED_IN_ROUTES,
       ...SELF_OR_ADMIN_ROUTES,
     ].map(label);
-    tested.push("GET /health", "POST /auth/get-token", "POST /users");
-    expect(documented).toHaveLength(19);
+    // The two password routes are covered in passwordReset.test.js.
+    tested.push(
+      "GET /health",
+      "POST /auth/get-token",
+      "POST /auth/forgot-password",
+      "POST /auth/reset-password",
+      "POST /users"
+    );
+    expect(documented).toHaveLength(21);
     expect(tested.sort()).toEqual(documented.sort());
   });
 });
