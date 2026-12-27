@@ -43,7 +43,7 @@ Seeded logins (password is `password` for all):
 
 For a live database, never run `seed.js`: it wipes every table and creates those known logins. Load [`seeds/sample-data.sql`](seeds/sample-data.sql) instead, for example in the Neon SQL Editor. It adds the same ministries, roles, templates and schedule with no users, and refuses to run if that data already exists.
 
-Config comes from env vars (see `.env.example`): `DATABASE_URL`, `SECRET_KEY`, `PORT`, `NODE_ENV`, `SITE_URL` (for links in emails).
+Config comes from env vars (see `.env.example`): `DATABASE_URL`, `SECRET_KEY`, `PORT`, `NODE_ENV`, `SITE_URL` (for links in emails), and in Azure `EMAIL_ENDPOINT`, `EMAIL_SENDER` and `AZURE_CLIENT_ID` (set by `infra/`).
 
 Locally, "Forgot password" prints the email with its link to the API's console instead of sending it.
 
@@ -53,9 +53,10 @@ Locally, "Forgot password" prints the email with its link to the API's console i
 npm test   # permission tests for every route in docs/permissions.md
 ```
 
-The tests need the local Postgres running (see Run locally). The first run creates a `serve_test` database and applies the migrations; every test then rebuilds its own rows there, so your `serve` database is never touched.
+The tests need the local Postgres running (see Run locally). The first run creates a `serve_test` database and applies the migrations; every test then rebuilds its own rows there, so your `serve` database is never touched. Test files run one at a time because they share that database.
 
 - `__tests__/permissions.test.js` runs against `serve_test`: each route is called signed out, as a volunteer and as an admin, with expired, forged and old-format tokens, and as a demoted admin whose token still says admin. Refused calls are also checked to write nothing.
+- `__tests__/passwordReset.test.js` covers "Forgot password" against `serve_test` with only the sending mocked, and `__tests__/mailer.test.js` covers the sending with Azure's client mocked.
 - `__tests__/scheduledUsers.permissions.test.js` mocks the database and covers the `/scheduled-users` routes in more detail.
 
 ## Permissions

@@ -22,6 +22,7 @@ var suffix = uniqueString(resourceGroup().id)
 
 // Built-in role definition IDs (public, the same in every tenant; not secrets)
 var contributorRole = 'b24988ac-6180-42a0-ab88-20f7382dd24c' // ggignore
+var communicationEmailOwnerRole = '09976791-48a7-449e-bb21-39d1a415f350' // ggignore
 var keyVaultSecretsUserRole = '4633458b-17de-408a-b874-0445c86b69e6' // ggignore
 
 // ---------------------------------------------------------------------------
@@ -162,6 +163,54 @@ resource site 'Microsoft.Web/staticSites@2023-12-01' = {
 }
 
 // ---------------------------------------------------------------------------
+// Email: Azure Communication Services (CU-1k5vxj9fudk), for password resets.
+// The Azure-managed domain needs no DNS but sends at most 10 emails an hour.
+// With a custom domain, add it here and link it instead.
+// ---------------------------------------------------------------------------
+resource emailService 'Microsoft.Communication/emailServices@2023-04-01' = {
+  name: 'email-serve-${suffix}'
+  location: 'global'
+  tags: tags
+  properties: {
+    dataLocation: 'United States'
+  }
+}
+
+resource emailDomain 'Microsoft.Communication/emailServices/domains@2023-04-01' = {
+  parent: emailService
+  name: 'AzureManagedDomain'
+  location: 'global'
+  tags: tags
+  properties: {
+    domainManagement: 'AzureManaged'
+    userEngagementTracking: 'Disabled'
+  }
+}
+
+resource communication 'Microsoft.Communication/communicationServices@2023-04-01' = {
+  name: 'acs-serve-${suffix}'
+  location: 'global'
+  tags: tags
+  properties: {
+    dataLocation: 'United States'
+    linkedDomains: [
+      emailDomain.id
+    ]
+  }
+}
+
+// The API sends as its managed identity, so there is no key to keep in Key Vault.
+resource apiSendsEmail 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: communication
+  name: guid(communication.id, apiIdentity.id, communicationEmailOwnerRole)
+  properties: {
+    principalId: apiIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', communicationEmailOwnerRole)
+  }
+}
+
+// ---------------------------------------------------------------------------
 // API: Container Apps, Consumption plan, scales to zero.
 // ---------------------------------------------------------------------------
 resource environment 'Microsoft.App/managedEnvironments@2025-01-01' = {
@@ -229,6 +278,9 @@ resource api 'Microsoft.App/containerApps@2025-01-01' = {
             { name: 'NODE_ENV', value: 'production' }
             { name: 'PORT', value: '3001' }
             { name: 'CORS_ORIGIN', value: join(corsOrigins, ',') }
+            { name: 'AZURE_CLIENT_ID', value: apiIdentity.properties.clientId }
+            { name: 'EMAIL_ENDPOINT', value: 'https://${communication.properties.hostName}' }
+            { name: 'EMAIL_SENDER', value: 'DoNotReply@${emailDomain.properties.fromSenderDomain}' }
             { name: 'SITE_URL', value: 'https://${site.properties.defaultHostname}' }
             { name: 'DATABASE_URL', secretRef: 'database-url' }
             { name: 'SECRET_KEY', secretRef: 'secret-key' }

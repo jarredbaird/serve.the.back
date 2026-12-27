@@ -16,12 +16,13 @@ Everything serve. needs in Azure is defined in Bicep here, following [ADR 0001](
 | Log Analytics workspace | `log-serve` | 30-day retention, daily cap 0.15 GB (inside the 5 GB/month free allowance). |
 | Application Insights | `appi-serve` | Workspace-based, on `log-serve`. |
 | Key Vault | `kv-serve-<unique>` | RBAC mode. Holds `database-url` (Neon) and `secret-key` (JWT). |
-| Managed identity | `id-serve-api` | Lets the API and migration job read the two secrets (Key Vault Secrets User). |
+| Managed identity | `id-serve-api` | Lets the API and migration job read the two secrets (Key Vault Secrets User), and the API send email (Communication and Email Service Owner on `acs-serve-<unique>`). |
 | Managed identity | `id-serve-deploy` | GitHub Actions signs in as this through OIDC federated credentials for `main` of both repos. Contributor on `rg-serve` only. |
 | Container Apps environment | `cae-serve` | Consumption plan; container logs go to `log-serve`. |
 | Container App | `ca-serve-api` | The API image from ghcr.io, 0.25 vCPU / 0.5 GiB, scales 0 to 2, readiness probe on `/health`. |
 | Container Apps job | `caj-serve-migrate` | Runs `node migrate.js up`; the deploy pipeline starts it before each rollout. |
 | Static Web App | `swa-serve` | Free plan, in `eastus2` (Free is only offered in a few regions). |
+| Communication Services + email domain | `acs-serve-<unique>`, `email-serve-<unique>` | Sends password reset emails from an Azure-managed `azurecomm.net` address. No key: the API signs in as `id-serve-api`. Limits: 5 emails a minute, 10 an hour. |
 | Action group + alerts | `ag-serve-email`, `alert-serve-api-5xx` | Email when the API returns more than 5 server errors in 15 minutes. |
 | Budget | `budget-serve` | $5/month: email at 80% actual and at 100% forecast. |
 
@@ -37,6 +38,7 @@ Prices checked 2026-12-18 (Container Apps: $0.000024 per vCPU-second and $0.0000
 | Static Web App (Free) | $0 |
 | Log Analytics / App Insights (capped below 5 GB) | $0 |
 | Key Vault (a few thousand secret reads) | under $0.10 |
+| Email ($0.00025 each plus $0.00012 per MB, checked 2026-12-27) | under $0.01 |
 | Metric alert on 5xx (1 time series; first 10 free) | $0 |
 | Budget, identities, role assignments | $0 |
 | **Total** | **about $0 to $1** |
