@@ -15,6 +15,7 @@ const { BadRequestError } = require("../expressError");
 const FIELD_LABELS = {
   username: "Email address",
   password: "Password",
+  token: "Reset link",
   first: "First name",
   last: "Last name",
   isAdmin: "Admin",

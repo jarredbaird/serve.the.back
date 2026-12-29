@@ -19,6 +19,8 @@ Status: ✅ already enforced · ❌ **gap**, not enforced today (anyone, even si
 |---|---|---|---|---|---|
 | GET | `/health` | Uptime / DB check | Public | ✅ Public | (none) |
 | POST | `/auth/get-token` | Sign in | Public | ✅ Public | (none) |
+| POST | `/auth/forgot-password` | Email a password reset link (same answer whether or not the account exists) | Public | ✅ Public | CU-1k5vxj9fudk |
+| POST | `/auth/reset-password` | Save a new password with the token from a reset link | Public, with a valid reset token | ✅ Token checked | CU-1k5vxj9fudk |
 | POST | `/users` | Sign up (body `isAdmin: true` allowed only for admins, and saved) | Public | ✅ Public, admin flag checked | CU-86bd4ax13 |
 | GET | `/users` | List every user with email and qualifications | Admin | ✅ Admin | CU-86bd4ax13 |
 | GET | `/users/:username` | One user's profile and qualifications | Self or admin | ✅ Self or admin | CU-86bd4ax13 |
@@ -37,7 +39,7 @@ Status: ✅ already enforced · ❌ **gap**, not enforced today (anyone, even si
 | DELETE | `/scheduled-users` | Remove a user from a slot | Self or admin | ✅ Self or admin (body `uId` must be the caller's own unless admin) | CU-86bd4ax19 |
 | GET | `/schedule-user/:uId` | Open slots a user is qualified for | Self or admin | ✅ Self or admin (looks up the id by username) | CU-86bd4ax1e (read `uId` from the token instead) |
 
-**Summary:** 19 endpoints, all enforced. The last three open ones, the self-or-admin `/scheduled-users` routes, were closed by CU-86bd4ax19 and are also covered by `__tests__/scheduledUsers.permissions.test.js`.
+**Summary:** 21 endpoints, all enforced. The last three open ones, the self-or-admin `/scheduled-users` routes, were closed by CU-86bd4ax19 and are also covered by `__tests__/scheduledUsers.permissions.test.js`.
 
 **Tests:** `__tests__/permissions.test.js` (CU-86bd4ax1q) checks every row of this table against the `serve_test` database: signed out, volunteer and admin for each route, expired and forged tokens, and a demoted admin. It also fails if a route is added here without tests. Run with `npm test`.
 

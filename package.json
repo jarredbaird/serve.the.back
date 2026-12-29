@@ -24,6 +24,8 @@
   },
   "homepage": "https://github.com/jarredbaird/serve.the.back#readme",
   "dependencies": {
+    "@azure/communication-email": "^1.1.0",
+    "@azure/identity": "^4.14.1",
     "bcrypt": "^6.0.0",
     "colors": "^1.4.0",
     "cors": "^2.8.5",
@@ -36,10 +38,11 @@
     "pg": "^8.7.1"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "jest": {
     "testEnvironment": "node",
+    "maxWorkers": 1,
     "globalSetup": "<rootDir>/__tests__/helpers/globalSetup.js",
     "testMatch": [
       "**/__tests__/**/*.test.js"
